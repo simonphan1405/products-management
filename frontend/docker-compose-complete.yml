@@ -1,0 +1,78 @@
+# ============================================
+# Simple Docker Compose Configuration
+# ============================================
+# This file runs all 3 services together
+
+version: '3.8'
+
+services:
+  # ========== DATABASE SERVICE ==========
+  postgres:
+    image: postgres:15-alpine
+    container_name: household_db
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin123
+      POSTGRES_DB: household_products
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ========== BACKEND SERVICE ==========
+  backend:
+    build:
+      context: ./simple-backend
+      dockerfile: Dockerfile
+    container_name: simple_api
+    environment:
+      DATABASE_URL: postgresql://admin:admin123@postgres:5432/household_products
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./simple-backend:/app
+
+  # ========== FRONTEND SERVICE ==========
+  frontend:
+    build:
+      context: ./simple-frontend
+      dockerfile: Dockerfile
+    container_name: simple_react_app
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+    volumes:
+      - ./simple-frontend:/app
+      - /app/node_modules
+    environment:
+      - VITE_API_URL=http://localhost:8000
+
+# ========== VOLUMES ==========
+volumes:
+  postgres_data:
+
+# ============================================
+# How to Use:
+# ============================================
+# Start all services:
+#   docker-compose up --build
+#
+# Stop all services:
+#   docker-compose down
+#
+# View logs:
+#   docker-compose logs -f
+#
+# Restart one service:
+#   docker-compose restart backend
+# ============================================
